@@ -15,8 +15,8 @@ It includes the M8 currency and KPI CSV features. The local M2 checkout predates
   Ruff lint and formatting and mypy passed. Playwright passed 10 tests across desktop
   and mobile emulation, including publication and the quality gate preserving the prior report.
   Installed Chrome was used after the Playwright Chromium download timed out.
-- Frontend type checking, 20 Vitest tests, and the production build passed on Node 24.14.0.
-  Vite reported the existing bundle-size warning.
+- Frontend type checking, 20 Vitest tests, and the production build passed on Node 22.24.0
+  and 24.14.0. Vite reported the existing bundle-size warning.
 
 The following entries document earlier milestones and their original validation.
 
