@@ -48,10 +48,10 @@ export function formatExact(value: number | null, unit: Unit, currency: Currency
   return grouped.format(value);
 }
 
-export function formatChange(change: number | null): string {
+export function formatChange(change: number | null, suffix: "%" | " pp" = "%"): string {
   if (change === null || Number.isNaN(change)) return DASH;
   const pct = roundTo(Math.abs(change) * 100, 1).toFixed(1);
-  return `${change < 0 ? "−" : "+"}${pct}%`;
+  return `${change < 0 ? "−" : "+"}${pct}${suffix}`;
 }
 
 export function formatDate(iso: string): string {

@@ -6,9 +6,9 @@ import { formatChange, formatExact, formatValue } from "../lib/format";
 // Metrics where an increase is bad news (coloured as a decline).
 const LOWER_IS_BETTER = new Set(["returns_value", "return_rate_value"]);
 
-function deltaClass(kpi: Kpi): string {
-  if (kpi.change === null || kpi.change === 0) return "delta";
-  const good = LOWER_IS_BETTER.has(kpi.name) ? kpi.change < 0 : kpi.change > 0;
+function deltaClass(name: string, change: number | null): string {
+  if (change === null || change === 0) return "delta";
+  const good = LOWER_IS_BETTER.has(name) ? change < 0 : change > 0;
   return `delta ${good ? "up" : "down"}`;
 }
 
@@ -16,6 +16,14 @@ function KpiItem({ kpi, comparison }: { kpi: Kpi; comparison: string | null }) {
   const currency = useCurrency();
   const [open, setOpen] = useState(false);
   const defId = useId();
+  const isRate = kpi.unit === "ratio";
+  let change = kpi.change;
+  if (isRate) {
+    // Normalize floating-point subtraction noise before rounding for display.
+    change = kpi.value === null || kpi.previous === null
+      ? null
+      : Number((kpi.value - kpi.previous).toPrecision(15));
+  }
   return (
     <div className="kpi">
       <dt>
@@ -37,7 +45,7 @@ function KpiItem({ kpi, comparison }: { kpi: Kpi; comparison: string | null }) {
         </div>
         {comparison && (
           <div>
-            <span className={deltaClass(kpi)}>{formatChange(kpi.change)}</span>
+            <span className={deltaClass(kpi.name, change)}>{formatChange(change, isRate ? " pp" : "%")}</span>
             <span className="delta"> {comparison}</span>
           </div>
         )}

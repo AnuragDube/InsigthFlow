@@ -1,5 +1,25 @@
 # InsightFlow project status
 
+## 14 December 2026 dashboard follow-up
+
+GitHub's default branch, `m1-data-foundation`, was at `32c71fd` when work resumed.
+It includes the M8 currency and KPI CSV features. The local M2 checkout predates this work.
+
+- The dashboard keeps the date inputs editable when a range is rejected. The three- and
+  twelve-month presets clamp the calendar subtraction before applying the inclusive start date.
+- The empty state appears on the first no-publication response. Run polling stays active
+  across tabs and refreshes the dashboard when a new run publishes.
+- Rate changes display in percentage points. The API and KPI CSV retain their relative
+  change fields. TypeScript build metadata is ignored by Git.
+- Windows checks passed with Python 3.12.13 and installed Chrome. Pytest passed 165 tests.
+  Ruff lint and formatting and mypy passed. Playwright passed 10 tests across desktop
+  and mobile emulation, including publication and the quality gate preserving the prior report.
+  Installed Chrome was used after the Playwright Chromium download timed out.
+- Frontend type checking, 20 Vitest tests, and the production build passed on Node 22.24.0
+  and 24.14.0. Vite reported the existing bundle-size warning.
+
+The following entries document earlier milestones and their original validation.
+
 Updated 25 November 2026 (IST). Interview on Friday, 27 November 2026.
 
 **M1 data foundation and M2 metrics dashboard are implemented.** The M2 reliability and demo

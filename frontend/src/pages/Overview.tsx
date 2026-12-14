@@ -1,6 +1,6 @@
 import { useCurrency } from "../lib/currency";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { Dashboard } from "../api/types";
 import { KpiLedger } from "../components/KpiLedger";
@@ -20,7 +20,13 @@ const PRESETS: { id: Preset; label: string }[] = [
 
 function shift(iso: string, days: number, months = 0): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCMonth(d.getUTCMonth() - months);
+  if (months) {
+    const day = d.getUTCDate();
+    d.setUTCMonth(d.getUTCMonth() - months, 1);
+    const endOfMonth = new Date(d);
+    endOfMonth.setUTCMonth(d.getUTCMonth() + 1, 0);
+    d.setUTCDate(Math.min(day, endOfMonth.getUTCDate()));
+  }
   d.setUTCDate(d.getUTCDate() - days);
   return d.toISOString().slice(0, 10);
 }
@@ -53,11 +59,18 @@ export function Overview({ datasetId, onOpenData }: { datasetId: string; onOpenD
   const currency = useCurrency();
   const [preset, setPreset] = useState<Preset>("all");
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
+  const lastReport = useRef<Dashboard>(null);
   const q = useQuery({
     queryKey: ["dashboard", datasetId, range.from, range.to],
     queryFn: () => api.dashboard(datasetId, range.from, range.to),
     placeholderData: (prev) => prev,
+    retry: (count, error) =>
+      count < 3 && !(error instanceof ApiError &&
+        (error.status < 500 || error.type === "/errors/published-data-unavailable")),
   });
+  useEffect(() => {
+    if (q.data && !q.isPlaceholderData) lastReport.current = q.data;
+  }, [q.data, q.isPlaceholderData]);
 
   if (q.error instanceof ApiError && q.error.type === "/errors/no-published-data") {
     return (
@@ -83,20 +96,12 @@ export function Overview({ datasetId, onOpenData }: { datasetId: string; onOpenD
       </section>
     );
   }
-  if (q.error instanceof ApiError && q.error.type === "/errors/validation-failed" && range.from) {
-    return (
-      <div className="actions">
-        <p className="notice error">{q.error.message}</p>
-        <button type="button" className="btn" onClick={() => { setPreset("all"); setRange({}); }}>
-          Reset date range
-        </button>
-      </div>
-    );
+  const d = q.data ?? lastReport.current;
+  if (!d) {
+    return q.error
+      ? <p className="notice error" role="alert">{q.error.message}</p>
+      : <p className="hint" aria-busy="true">Loading the dashboard…</p>;
   }
-  if (q.error) return <p className="notice error">{q.error.message}</p>;
-  if (!q.data) return <p className="hint" aria-busy="true">Loading the dashboard…</p>;
-
-  const d = q.data;
   const gross = kpi(d, "gross_revenue");
   const orders = kpi(d, "orders");
   const days =
@@ -105,13 +110,17 @@ export function Overview({ datasetId, onOpenData }: { datasetId: string; onOpenD
     setPreset(p);
     setRange(presetRange(p, d.range.max));
   };
+  const from = q.isPlaceholderData || q.error ? range.from ?? d.range.from : d.range.from;
+  const to = q.isPlaceholderData || q.error ? range.to ?? d.range.to : d.range.to;
 
   return (
     <>
-      <h1 className="summary">
-        <strong>{formatValue(gross?.value ?? null, "GBP", currency)}</strong> gross revenue from{" "}
-        {formatValue(orders?.value ?? null, "count")} orders, {formatDateRange(d.range.from, d.range.to)}.
-      </h1>
+      {!q.error && (
+        <h1 className="summary">
+          <strong>{formatValue(gross?.value ?? null, "GBP", currency)}</strong> gross revenue from{" "}
+          {formatValue(orders?.value ?? null, "count")} orders, {formatDateRange(d.range.from, d.range.to)}.
+        </h1>
+      )}
 
       <div className="toolbar">
         <div className="presets" role="group" aria-label="Period">
@@ -125,56 +134,59 @@ export function Overview({ datasetId, onOpenData }: { datasetId: string; onOpenD
           From
           <input
             type="date"
-            value={d.range.from}
+            value={from}
             min={d.range.min}
-            max={d.range.to}
-            onChange={(e) => e.target.value && (setPreset("all"), setRange({ from: e.target.value, to: d.range.to }))}
+            max={to}
+            onChange={(e) => e.target.value && (setPreset("all"), setRange({ from: e.target.value, to }))}
           />
         </label>
         <label className="field">
           To
           <input
             type="date"
-            value={d.range.to}
-            min={d.range.from}
+            value={to}
+            min={from}
             max={d.range.max}
-            onChange={(e) => e.target.value && (setPreset("all"), setRange({ from: d.range.from, to: e.target.value }))}
+            onChange={(e) => e.target.value && (setPreset("all"), setRange({ from, to: e.target.value }))}
           />
         </label>
-        <button type="button" className="btn quiet" disabled={q.isPlaceholderData} onClick={() => downloadDashboardKpis(d)}>
+        <button type="button" className="btn quiet" disabled={q.isPlaceholderData || !!q.error} onClick={() => downloadDashboardKpis(d)}>
           Download KPI CSV
         </button>
       </div>
 
-      <Provenance freshness={d.freshness} onOpenData={onOpenData} />
-
-      <KpiLedger
-        kpis={d.kpis}
-        comparison={d.kpis.some((k) => k.previous !== null) ? `vs previous ${days} days` : null}
-      />
-
-      <section className="section">
-        <h2>Gross revenue by {d.trend.grain}</h2>
-        <p className="hint">
-          {d.trend.grain === "month"
-            ? (partialMonthNote(d.range.from, d.range.to) ?? "Each point is a calendar month.")
-            : "Days without sales count as zero."}
-        </p>
-        <TrendChart trend={d.trend} />
-      </section>
-
-      <div className="split">
-        <section className="section">
-          <h2>Best-selling products</h2>
-          <p className="hint">By gross revenue in the period.</p>
-          <RankedList items={d.top_products} label="Products by gross revenue" />
-        </section>
-        <section className="section">
-          <h2>Where sales come from</h2>
-          <p className="hint">Country on each order line.</p>
-          <RankedList items={d.countries} label="Countries by gross revenue" />
-        </section>
-      </div>
+      {q.error ? (
+        <p className="notice error" role="alert">{q.error.message}</p>
+      ) : (
+        <>
+          <Provenance freshness={d.freshness} onOpenData={onOpenData} />
+          <KpiLedger
+            kpis={d.kpis}
+            comparison={d.kpis.some((k) => k.previous !== null) ? `vs previous ${days} days` : null}
+          />
+          <section className="section">
+            <h2>Gross revenue by {d.trend.grain}</h2>
+            <p className="hint">
+              {d.trend.grain === "month"
+                ? (partialMonthNote(d.range.from, d.range.to) ?? "Each point is a calendar month.")
+                : "Days without sales count as zero."}
+            </p>
+            <TrendChart trend={d.trend} />
+          </section>
+          <div className="split">
+            <section className="section">
+              <h2>Best-selling products</h2>
+              <p className="hint">By gross revenue in the period.</p>
+              <RankedList items={d.top_products} label="Products by gross revenue" />
+            </section>
+            <section className="section">
+              <h2>Where sales come from</h2>
+              <p className="hint">Country on each order line.</p>
+              <RankedList items={d.countries} label="Countries by gross revenue" />
+            </section>
+          </div>
+        </>
+      )}
     </>
   );
 }
