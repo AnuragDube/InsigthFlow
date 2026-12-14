@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CurrencyPicker } from "./components/CurrencyPicker";
 import { CurrencyContext, readCurrency, saveCurrency } from "./lib/currency";
@@ -108,6 +108,22 @@ export function App() {
 
   const items = datasets.data?.items ?? [];
   const current = items.find((d) => d.id === chosen) ?? pickDefault(items);
+  const datasetId = current?.id;
+  const runs = useQuery({
+    queryKey: ["runs", datasetId],
+    queryFn: datasetId ? () => api.runs(datasetId) : skipToken,
+    refetchInterval: (query) =>
+      query.state.data?.items.some((run) => run.status === "queued" || run.status === "running")
+        ? 1500
+        : false,
+  });
+  const publishedRunId = runs.data?.items.find((run) => run.status === "succeeded")?.id;
+  useEffect(() => {
+    if (publishedRunId) {
+      void qc.invalidateQueries({ queryKey: ["dashboard", datasetId] });
+      void qc.invalidateQueries({ queryKey: ["datasets"] });
+    }
+  }, [datasetId, publishedRunId, qc]);
 
   if (signInRequired) {
     return (

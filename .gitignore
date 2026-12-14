@@ -19,6 +19,7 @@ data/
 # frontend
 node_modules/
 dist/
+*.tsbuildinfo
 playwright-report/
 test-results/
 # os/editor

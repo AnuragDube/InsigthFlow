@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import { App } from "../App";
 import type { Dashboard } from "../api/types";
 import { mockFetch, renderWithQuery } from "../test-utils";
 import { Overview } from "./Overview";
@@ -41,7 +42,7 @@ it("tells the reader the headline in a sentence and lists every KPI", async () =
   expect(summary).toHaveTextContent("1 Dec 2009 to 9 Dec 2011");
   expect(screen.getByText("+31.7%")).toBeInTheDocument();
   // A rising return rate is bad news: it must not be styled as good.
-  expect(screen.getByText("+21.7%")).toHaveClass("down");
+  expect(screen.getByText("+0.7 pp")).toHaveClass("down");
   expect(await screen.findByText(/1,067,371/)).toBeInTheDocument();
   expect(screen.getByText("REGENCY CAKESTAND 3 TIER")).toBeInTheDocument();
   // The last month is cut short by the data, so its dip must be explained.
@@ -57,13 +58,72 @@ it("says once that there is nothing earlier to compare with", async () => {
 });
 
 it("invites the user to load data when nothing is published yet", async () => {
-  mockFetch((url) =>
+  const fetchMock = mockFetch((url) =>
     url.includes("/dashboard")
       ? { status: 409, body: { type: "/errors/no-published-data", detail: "No data yet." } }
       : undefined,
   );
   renderWithQuery(<Overview datasetId="d1" onOpenData={() => {}} />);
   expect(await screen.findByRole("button", { name: "Add data" })).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it("keeps the date fields editable after a rejected range", async () => {
+  const report = { ...dashboard, range: { ...dashboard.range, max: "2011-12-11" } };
+  mockFetch((url) => {
+    if (url.includes("from=2011-12-10")) {
+      return { status: 422, body: { type: "/errors/validation-failed", detail: "Choose an earlier start." } };
+    }
+    if (url.includes("from=2011-12-01")) {
+      return { body: { ...report, range: { ...report.range, from: "2011-12-01" } } };
+    }
+    if (url.includes("/dashboard")) return { body: report };
+    return { status: 404, body: {} };
+  });
+  renderWithQuery(<Overview datasetId="d1" onOpenData={() => {}} />);
+  const from = await screen.findByLabelText("From");
+  fireEvent.change(from, { target: { value: "2011-12-10" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose an earlier start.");
+  expect(screen.getByLabelText("From")).toHaveValue("2011-12-10");
+  expect(screen.getByLabelText("To")).toHaveValue("2011-12-09");
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: "2011-12-01" } });
+  expect(await screen.findByRole("heading", { name: /1 Dec 2011 to 9 Dec 2011/ })).toBeInTheDocument();
+});
+
+it("starts the three-month preset on March 1 for a May 31 publication", async () => {
+  const monthEnd = { ...dashboard, range: { ...dashboard.range, to: "2011-05-31", max: "2011-05-31" } };
+  mockFetch((url) => {
+    if (url.endsWith("/dashboard")) return { body: monthEnd };
+    if (url.endsWith("/dashboard?from=2011-03-01&to=2011-05-31")) {
+      return { body: { ...monthEnd, range: { ...monthEnd.range, from: "2011-03-01" } } };
+    }
+    return { status: 404, body: {} };
+  });
+  renderWithQuery(<Overview datasetId="d1" onOpenData={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Last 3 months" }));
+  expect(await screen.findByText(/gross revenue from .*1 Mar 2011 to 31 May 2011/)).toBeInTheDocument();
+});
+
+it("refreshes Overview when a run publishes while the tab is open", async () => {
+  let published = false;
+  mockFetch((url) => {
+    if (url.endsWith("/datasets")) {
+      return { body: { items: [{ id: "d1", name: "Shop", published_run_id: published ? "r1" : null, created_at: "" }] } };
+    }
+    if (url.includes("/pipeline-runs?")) {
+      return { body: { items: [{ id: "r1", status: published ? "succeeded" : "running" }] } };
+    }
+    if (url.endsWith("/dashboard")) {
+      return published
+        ? { body: dashboard }
+        : { status: 409, body: { type: "/errors/no-published-data", detail: "No data yet." } };
+    }
+    return { status: 404, body: {} };
+  });
+  renderWithQuery(<App />);
+  await screen.findByRole("heading", { name: "There is nothing to report yet." });
+  published = true;
+  expect(await screen.findByRole("heading", { name: /gross revenue from/i }, { timeout: 4000 })).toBeInTheDocument();
 });
 
 it("labels a capped default as latest data", async () => {

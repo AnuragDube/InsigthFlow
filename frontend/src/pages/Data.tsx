@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api/client";
 import type { QualityResult, Run, RunStatus } from "../api/types";
 import { formatBytes, formatDuration, formatValue } from "../lib/format";
@@ -44,17 +44,8 @@ export function Data({ datasetId }: { datasetId: string }) {
   const runs = useQuery({
     queryKey: ["runs", datasetId],
     queryFn: () => api.runs(datasetId),
-    // Poll only while something is queued or running.
-    refetchInterval: (q) => (q.state.data?.items.some((r) => ACTIVE.has(r.status)) ? 1500 : false),
   });
   const runId = selected ?? runs.data?.items[0]?.id ?? null;
-  const latestRun = runs.data?.items[0];
-  useEffect(() => {
-    if (latestRun?.status === "succeeded") {
-      void qc.invalidateQueries({ queryKey: ["dashboard", datasetId] });
-      void qc.invalidateQueries({ queryKey: ["datasets"] });
-    }
-  }, [datasetId, latestRun?.id, latestRun?.status, qc]);
   const runStatus = runs.data?.items.find((r) => r.id === runId)?.status;
   const quality = useQuery({
     // Status is part of the key: results fetched while a run was still queued are empty and must
