@@ -8,6 +8,7 @@ export interface CurrencyPreference {
 }
 
 export const BASE_CURRENCY: CurrencyPreference = { code: "GBP", rate: 1 };
+export const DEFAULT_DISPLAY_CURRENCY: CurrencyPreference = { code: "USD", rate: 1.30 };
 const STORAGE_KEY = "insightflow-display-currency";
 
 export function validRate(rate: number): boolean {
@@ -17,12 +18,13 @@ export function validRate(rate: number): boolean {
 export function readCurrency(): CurrencyPreference {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (saved && CURRENCIES.includes(saved.code) && saved.code !== "GBP" &&
+    if (saved?.code === "GBP") return BASE_CURRENCY;
+    if (saved && CURRENCIES.includes(saved.code) &&
         typeof saved.rate === "number" && validRate(saved.rate)) return saved;
   } catch {
     // Display preferences are optional when browser storage is disabled.
   }
-  return BASE_CURRENCY;
+  return DEFAULT_DISPLAY_CURRENCY;
 }
 
 export function saveCurrency(preference: CurrencyPreference): void {

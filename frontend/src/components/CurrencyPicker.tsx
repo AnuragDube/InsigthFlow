@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BASE_CURRENCY, CURRENCIES, validRate } from "../lib/currency";
+import { BASE_CURRENCY, CURRENCIES, DEFAULT_DISPLAY_CURRENCY, validRate } from "../lib/currency";
 import type { CurrencyPreference, DisplayCurrency } from "../lib/currency";
 
 export function CurrencyPicker({ value, onApply }: {
@@ -8,9 +8,11 @@ export function CurrencyPicker({ value, onApply }: {
 }) {
   const [code, setCode] = useState(value.code);
   const [rate, setRate] = useState(value.code === "GBP" ? "" : String(value.rate));
+  const exampleRate = value === DEFAULT_DISPLAY_CURRENCY;
+  const rateLabel = value.code === "GBP" ? "" : exampleRate ? ", example rate" : ", manual rate";
   return (
     <details>
-      <summary>Display currency ({value.code}{value.code !== "GBP" ? ", manual rate" : ""})</summary>
+      <summary>Display currency ({value.code}{rateLabel})</summary>
       <form className="toolbar" onSubmit={(event) => {
         event.preventDefault();
         if (code === "GBP") onApply(BASE_CURRENCY);
@@ -37,7 +39,10 @@ export function CurrencyPicker({ value, onApply }: {
           Apply currency
         </button>
       </form>
-      <p className="hint">Enter your own rate. The same rate applies to every displayed date.</p>
+      <p className="hint">
+        {exampleRate && `The example rate is ${value.rate.toFixed(2)} USD per £1. `}
+        Enter your own rate. The same rate applies to every displayed date.
+      </p>
     </details>
   );
 }

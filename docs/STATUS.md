@@ -335,7 +335,8 @@ Open the local dashboard and choose **Load sample data**. Then demonstrate the q
 without modifying the sample dataset:
 
 1. In **Data**, show the published run and its nine quality checks. In **Overview**, confirm
-   **£75.75 gross revenue from 4 orders** and open the publication details.
+   **USD 98.48 gross revenue from 4 orders** with the default example rate, or **£75.75** with
+   GBP selected. Open the publication details.
 2. Choose **Download KPI CSV**. Show the `gross_revenue` row with `GBP`, `75.75`, the date range,
    and the published run ID.
 3. In **Data**, choose **New dataset**, name it `Quality gate rehearsal`, and upload
