@@ -25,8 +25,9 @@ test("forecast shows two methods and their historical errors", async ({ page }, 
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(8);
   await expect(page.getByText(/Mean absolute error over 7 held-out days/)).toBeVisible();
 
-  await page.getByText("Display currency (GBP)", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Display currency", exact: true }).selectOption("USD");
+  await expect(page.getByRole("row").nth(1)).toContainText("USD 2.60");
+  await page.getByText("Display currency (USD, example rate)", { exact: true }).click();
+  await page.getByRole("spinbutton", { name: "1 GBP in USD" }).clear();
   await expect(page.getByRole("button", { name: "Apply currency" })).toBeDisabled();
   await page.getByRole("spinbutton", { name: "1 GBP in USD" }).fill("2");
   await page.getByRole("button", { name: "Apply currency" }).click();

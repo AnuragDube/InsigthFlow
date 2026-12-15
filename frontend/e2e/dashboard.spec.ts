@@ -7,12 +7,12 @@ test("first run: load sample data, watch it publish, read the dashboard", async 
   await page.goto("/");
   const start = page.getByRole("button", { name: "Load sample data", exact: true });
   const overview = page.getByRole("button", { name: "Overview", exact: true });
+  const picker = page.getByRole("combobox", { name: "Dataset" });
   await expect(start.or(overview)).toBeVisible();
   if (await start.isVisible()) {
     await start.click();
   } else {
     await page.getByRole("button", { name: "Data", exact: true }).click();
-    const picker = page.getByRole("combobox", { name: "Dataset" });
     if (await picker.isVisible()) await picker.selectOption({ label: "Sample shop (UCI Online Retail II)" });
   }
 
@@ -24,10 +24,10 @@ test("first run: load sample data, watch it publish, read the dashboard", async 
 
   await overview.click();
   // batch_b fixture: 15.30 + 18.50 + 19.50 + 19.50 + 2.95 = £75.75 across 4 invoices.
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("£75.75 gross revenue from 4 orders");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("USD 98.48 gross revenue from 4 orders");
   await expect(page.getByText("quality checks passed")).toBeVisible();
-  await page.getByText("Display currency (GBP)", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Display currency", exact: true }).selectOption("USD");
+  await page.getByText("Display currency (USD, example rate)", { exact: true }).click();
+  await expect(page.getByRole("spinbutton", { name: "1 GBP in USD" })).toHaveValue("1.3");
   await page.getByRole("spinbutton", { name: "1 GBP in USD" }).fill("2");
   await page.getByRole("button", { name: "Apply currency" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("USD 151.50");
@@ -41,6 +41,10 @@ test("first run: load sample data, watch it publish, read the dashboard", async 
   await page.getByText("Display currency (USD, manual rate)", { exact: true }).click();
   await page.getByRole("combobox", { name: "Display currency", exact: true }).selectOption("GBP");
   await page.getByRole("button", { name: "Apply currency" }).click();
+  await page.reload();
+  await expect(page.getByText("Display currency (GBP)", { exact: true })).toBeVisible();
+  if (await picker.isVisible()) await picker.selectOption({ label: "Sample shop (UCI Online Retail II)" });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("£75.75 gross revenue from 4 orders");
 
   await page.screenshot({ path: `test-results/overview-${info.project.name}.png`, fullPage: true });
 
@@ -93,7 +97,7 @@ test("a blocked upload preserves the last published dashboard", async ({ page },
   await page.screenshot({ path: `test-results/quality-gate-${info.project.name}.png`, fullPage: true });
 
   await page.getByRole("button", { name: "Overview", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("£75.75 gross revenue from 4 orders");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("USD 98.48 gross revenue from 4 orders");
   const after = await page.request.get(dashboardUrl);
   expect(after.ok()).toBe(true);
   expect((await after.json()).freshness.run_id).toBe(publication);
