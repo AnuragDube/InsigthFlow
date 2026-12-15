@@ -1,5 +1,39 @@
 # InsightFlow project status
 
+## 15 December 2026 portfolio release candidate
+
+The default branch at `5a810d8` includes the dashboard follow-up from PR #16 and KPI export
+from PR #15. Its [GitHub Actions run](https://github.com/AnuragDube/InsigthFlow/actions/runs/49350317065)
+passed the Linux and Windows backend jobs, frontend job, and secrets scan.
+
+Neither audit commit was in the default branch. `release/portfolio-review` applies `1522a5e`
+first and `b6d60c8` second above `5a810d8`. The combined code revision is `0f0567e`.
+Authenticated mutations use a workspace-scoped actor reference. Explicit rebuild requests and
+local membership changes write audit events in the same transaction as the change. See
+[audit event coverage](SECURITY.md#10-audit-logging).
+
+Verification on Windows 11 26H2, build 26300, for `0f0567e`:
+
+| Check | Result |
+|---|---|
+| Frozen backend dependencies, Python 3.12.13 | `uv sync --frozen` passed |
+| Ruff and mypy | Lint passed, 104 files formatted, 72 source files passed mypy |
+| Pytest | 165 passed in 192.53 s |
+| Node 22.24.0 | `npm ci`, TypeScript and production build passed. Vite reported the existing bundle-size warning |
+| Vitest | 20 passed across 4 files in 9.50 s |
+| Playwright | 10 passed in 1.2 min across desktop and mobile emulation. Used installed Chrome 158.0.8127.109 after the pinned download timed out |
+| Windows quickstart rehearsal | Bundled fixture passed 9 of 9 checks and published 10 KPIs. CSV exported £75.75 in canonical GBP with the selected dates and published run ID. A blocked upload preserved the previous run ID and all KPI values |
+| [GitHub CI for `0f0567e`](https://github.com/AnuragDube/InsigthFlow/actions/runs/49511062586) | All four jobs passed, including Linux and Windows backend, frontend, and secrets scan |
+
+The [Windows fixture walkthrough](#offline-rehearsal-setup) is the portfolio demo.
+Before using real customer data, verify live identity-provider sign-in, logout, revocation, role
+changes, and workspace isolation. Remaining work includes bounded authorization-denial auditing,
+retention and deletion, temporary and warehouse storage limits, query deadlines and concurrency
+limits, and a restore exercise on the intended pilot setup. Full PostgreSQL application CI is
+pending if the pilot uses PostgreSQL.
+
+The dated sections below record earlier milestone evidence.
+
 ## 14 December 2026 dashboard follow-up
 
 GitHub's default branch, `m1-data-foundation`, was at `32c71fd` when work resumed.
@@ -221,7 +255,8 @@ published run ID.
 | Implemented | Bronze raw CSV, all-text Parquet, hash and manifest. Silver typing, quarantine, adjustments and overlap handling. Gold sales/returns facts, dimensions and daily aggregates. Gated publication, run inputs and stage records, retry coalescing, startup recovery and pruning. |
 | Implemented on M2 | Ten metric definitions, parameterized dashboard/series/breakdown queries, React Overview and Data pages, same-origin SPA with CSP, keyboard-accessible controls designed into the UI. Desktop/phone projects cover the fixture-backed publish path. |
 | Partial | Organization-scoped repositories support the demo and opt-in pilot authentication. PostgreSQL compatibility has spike evidence. One server process owns pipeline execution and recovery. The audit trail covers selected writes, with denial logging pending. |
-| Missing | Auth and RBAC, enforced public read-only demo mode, PostgreSQL application CI and tenant RLS, scheduled jobs and operational alerts, NL-to-SQL, ADR-0009’s Gold metric views and provider abstraction, RAG/document citations, connectors, ML, billing and commercial operations. |
+| Implemented | Offline metric questions with parameterized SQL, lexical document search with line citations, simulated pilot sign-in and RBAC, forecast baselines and customer backtests, display currency and KPI CSV export. |
+| Planned | Live pilot identity verification, a public read-only mode, full PostgreSQL application CI and tenant RLS, scheduled jobs, operational alerts, connectors, and commercial operations. |
 
 ## Pipeline and quality assessment
 
@@ -242,19 +277,15 @@ published run ID.
 
 | Priority | Finding | Before closing it |
 |---|---|---|
-| Release blocker | All HTTP calls resolve to the demo org. The custom mutation header, explicit CORS, trusted hosts, body cap and CSP harden a local demo. ADR-0016 auth/RBAC and the designed public read-only mode are absent. | Loopback only. Require authentication, authorization and cross-org HTTP tests before handling customer data or exposing a service. |
-| Addressed on reliability branch | Dashboard freshness, quality and results share a run ID, including when a new publication arrives mid-request. Missing published Gold files return a safe 503. | Windows rehearsal remains open. |
+| Private pilot blocker | The default demo uses one organization. The optional pilot mode enforces workspace roles and has simulated sign-in and cross-organization HTTP tests. | Verify the live identity provider and workspace isolation on the intended deployment before handling customer data. |
+| Addressed | Dashboard freshness, quality and results share a run ID, including when a new publication arrives mid-request. Missing published Gold files return a safe 503. | The fixture walkthrough verifies publication and preservation of the prior report. |
 | High before shared deployment | Analytics limits ranges to 3,660 days. Endpoint-level deadlines and concurrency budgets are pending. The CSV quota covers retained source bytes. Temporary uploads and derived storage need separate budgets. | Bound query work and define warehouse retention before sharing. |
 | High before parallel workers | Startup recovery treats all active runs as interrupted. Artifact pruning and local storage assume single-process ownership. A process killed before the ingest transaction commits can leave unreferenced files. | Retain one process for now. Test reconciliation and restore, and add durable claims only when a second worker is necessary. |
 | Medium | Revenue reconciliation shares Silver eligibility flags with Gold. The overlap warning uses a nonnegative threshold and serves as telemetry. Bronze manifest lacks receipt time and row lineage lacks file/time fields. Country names are trim-only. | Add independent control totals and lineage. Preserve raw values and confirm normalization policy. |
-| Medium | Repeated sample loads can enqueue an unchanged rebuild. Date parsing quarantines ambiguous Excel-style values. Re-uploading an inactive batch keeps it inactive. | Confirm intended UX, document it and cover approved behavior with regressions. |
-| Medium | TypeScript build metadata is tracked. The bundle exceeds Vite's default chunk threshold. The threat model describes future security controls alongside shipped controls, and dependency audit gates are absent from CI. | Ignore generated metadata in a follow-up, measure client startup, and align the security inventory with evidence. Add dependency checks before a beta. |
+| Medium | Identical sample reloads reuse the stored input. Date parsing quarantines ambiguous Excel-style values. Re-uploading an inactive batch keeps it inactive. | Confirm and document the date and re-upload behavior for pilot users. |
+| Medium | The bundle exceeds Vite's default chunk threshold. The threat model describes future security controls alongside shipped controls, and dependency audit gates are absent from CI. | Measure client startup, align the security inventory with evidence, and add dependency checks before a beta. |
 
-The existing Gold sandbox tests passed as part of both backend suites. They cover the reader
-boundary. Generated-SQL validation, query isolation from authenticated tenants, vendor data handling
-and rate limits remain future work. This audit used code review and the repository suites.
-
-## November 27 interview priorities
+## Historical November 27 interview priorities
 
 1. **25 November, P0:** Freeze the M2 demo scope. Keep scope changes out of the
    demo path. Use the checked-in `batch_b.csv` fixture as the guaranteed offline fallback and retain
@@ -269,22 +300,12 @@ and rate limits remain future work. This audit used code review and the reposito
 4. **Hold until after the interview:** New AI features, RAG, deployment, infrastructure changes
    and UI redesign. Use any remaining time to rehearse.
 
-### Recommended next engineering milestone
-
-**M2 Windows sign-off.** Rehearse the fixture-backed flow on Windows 11 with Node 22 and Python
-3.12, including a successful publish followed by a blocked fixture. The publication consistency,
-missing artifact and range limit changes have passed the Linux quality gates. After the interview,
-use the commercial sequence below to prioritize the next implementation.
-
 ## Commercial sequence after the interview
 
-1. **Private pilot foundations.** Decide ADR-0016 and implement identity, RBAC, cross-org tests,
-   PostgreSQL CI, quotas, audit identity, retention/deletion and a verified backup/restore
-   procedure before accepting customer data. Keep deployments and costs subject to owner approval.
-2. **M3, offline-first NL-to-SQL.** Validate demand before connecting a provider. Evaluate with a
-   fake provider, result-based fixtures, an allowlisted read-only query interface and resource
-   budgets. Keep a provider call optional until access, quota and data-handling terms are approved.
-   Defer RAG unless user feedback supports document search.
+1. **Private pilot.** Verify live sign-in and finish the operational limits, retention, and restore
+   work listed in the portfolio release status. Keep deployments and costs subject to owner approval.
+2. **AI evaluation.** Use the offline metric catalog and lexical document search in pilot demos.
+   Evaluate demand, answer quality, access, quota, and data-handling terms before enabling a live provider.
 3. **Pilot and iterate.** Measure repeat use and accuracy with invited users. Prioritize connectors,
    scheduling and monitoring using pilot evidence. Add shared storage or worker infrastructure
    when durability or throughput requirements justify them.
@@ -292,7 +313,7 @@ use the commercial sequence below to prioritize the next implementation.
    drills, tenant isolation assurance, privacy terms, dependency monitoring, incident handling and
    a supported provider plan before taking paid accounts.
 
-### Offline rehearsal setup
+## Offline rehearsal setup
 
 After installing dependencies and building the frontend, point the sample loader at a folder
 containing only the good fixture. Run from the repository root in PowerShell.
@@ -301,6 +322,7 @@ containing only the good fixture. Run from the repository root in PowerShell.
 $sampleDir = Join-Path ([System.IO.Path]::GetTempPath()) ("insightflow-demo-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $sampleDir | Out-Null
 Copy-Item backend/tests/fixtures/ecommerce/batch_b.csv $sampleDir
+$env:INSIGHTFLOW_ENVIRONMENT = "demo"
 $env:INSIGHTFLOW_SAMPLE_DIR = $sampleDir
 $env:INSIGHTFLOW_DATA_DIR = Join-Path $sampleDir "data"
 $db = (Join-Path $sampleDir "metadata.sqlite3").Replace([char]92, [char]47)
@@ -312,18 +334,26 @@ uv run --frozen uvicorn insightflow.api.app:create_app --factory --host 127.0.0.
 Open the local dashboard and choose **Load sample data**. Then demonstrate the quality gate
 without modifying the sample dataset:
 
-1. In **Data**, choose **New dataset**, name it `Quality gate rehearsal`, and create it.
-2. Upload `backend/tests/fixtures/ecommerce/batch_b.csv` and wait for **Published**. In **Overview**,
-   confirm **£75.75 gross revenue from 4 orders**.
-3. Upload `batch_a.csv` to the same rehearsal dataset. Show **Blocked by quality checks** and
-   the failed quarantine-ratio check. Return to **Overview** and confirm the same headline.
-4. If asked to recover, choose **Exclude batch_a.csv**. Excluding it queues a new run. To rebuild
-   from the active uploads after a missing Gold file, use **Rebuild dashboard** in **Processing runs**.
+1. In **Data**, show the published run and its nine quality checks. In **Overview**, confirm
+   **£75.75 gross revenue from 4 orders** and open the publication details.
+2. Choose **Download KPI CSV**. Show the `gross_revenue` row with `GBP`, `75.75`, the date range,
+   and the published run ID.
+3. In **Data**, choose **New dataset**, name it `Quality gate rehearsal`, and upload
+   `backend/tests/fixtures/ecommerce/batch_b.csv`. Wait for **Published** and note the run.
+4. Upload `backend/tests/fixtures/ecommerce/batch_a.csv` to the same rehearsal dataset. Show
+   **Blocked by quality checks** and the failed quarantine-ratio check. Return to **Overview** and
+   show that the headline and published run stay the same.
+5. To demonstrate recovery, choose **Exclude batch_a.csv**. Exclusion queues a fresh run from the
+   active files. **Rebuild dashboard** also queues a run explicitly.
 
-The browser tests verify the fixture-backed publish, explicit rebuild, and blocked attempt on
-desktop and phone. They compare the published run ID before and after the blocked upload.
-Windows execution remains part of the rehearsal.
+The [Windows PowerShell quickstart](../README.md#quickstart-windows-11-powershell) installs the
+dependencies and builds the UI. This walkthrough uses the checked-in fixtures and needs no credentials.
 
-Use the [Windows PowerShell quickstart](../README.md#quickstart-windows-11-powershell). Application
-checks use local fixtures and require no credentials. The audit, reliability and demo branches
-are local.
+Questions to cover in a portfolio walkthrough:
+
+- **How are overlapping exports handled?** Silver keeps the highest count for each identical
+  line across uploads, preserving legitimate repeats within a batch.
+- **Why does a blocked upload preserve the dashboard?** The runner updates the published
+  run pointer only after the blocking checks pass.
+- **How can a reviewer trace an exported number?** The CSV includes the period and published
+  run ID. The Overview links that publication to its run and quality report.
