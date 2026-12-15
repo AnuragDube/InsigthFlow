@@ -7,12 +7,12 @@ test("first run: load sample data, watch it publish, read the dashboard", async 
   await page.goto("/");
   const start = page.getByRole("button", { name: "Load sample data", exact: true });
   const overview = page.getByRole("button", { name: "Overview", exact: true });
+  const picker = page.getByRole("combobox", { name: "Dataset" });
   await expect(start.or(overview)).toBeVisible();
   if (await start.isVisible()) {
     await start.click();
   } else {
     await page.getByRole("button", { name: "Data", exact: true }).click();
-    const picker = page.getByRole("combobox", { name: "Dataset" });
     if (await picker.isVisible()) await picker.selectOption({ label: "Sample shop (UCI Online Retail II)" });
   }
 
@@ -42,6 +42,8 @@ test("first run: load sample data, watch it publish, read the dashboard", async 
   await page.getByRole("combobox", { name: "Display currency", exact: true }).selectOption("GBP");
   await page.getByRole("button", { name: "Apply currency" }).click();
   await page.reload();
+  await expect(page.getByText("Display currency (GBP)", { exact: true })).toBeVisible();
+  if (await picker.isVisible()) await picker.selectOption({ label: "Sample shop (UCI Online Retail II)" });
   await expect(page.getByRole("heading", { level: 1 })).toContainText("£75.75 gross revenue from 4 orders");
 
   await page.screenshot({ path: `test-results/overview-${info.project.name}.png`, fullPage: true });
