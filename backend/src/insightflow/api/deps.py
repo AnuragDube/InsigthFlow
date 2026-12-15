@@ -23,6 +23,7 @@ from insightflow.metadata.memberships import role_for
 class Principal:
     org_id: UUID
     role: Role
+    identity: VerifiedIdentity | None = None
 
 
 IdentityResolver = Callable[[Request], VerifiedIdentity | None]
@@ -61,7 +62,7 @@ def get_principal(request: Request, engine: Annotated[Engine, Depends(get_engine
         role = role_for(session, identity)
     if role is None:
         raise ForbiddenError("You do not have access to this workspace.")
-    return Principal(identity.org_id, role)
+    return Principal(identity.org_id, role, identity)
 
 
 Authenticated = Annotated[Principal, Depends(get_principal)]
@@ -74,4 +75,5 @@ def get_org_context(principal: Authenticated) -> OrgContext:
 def get_editor_context(principal: Authenticated) -> OrgContext:
     if principal.role not in {"owner", "editor"}:
         raise ForbiddenError("This action requires an editor or owner role.")
-    return OrgContext(principal.org_id)
+    actor_ref = principal.identity.audit_ref() if principal.identity else None
+    return OrgContext(principal.org_id, actor_ref)

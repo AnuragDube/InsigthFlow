@@ -5,9 +5,9 @@ Bronze → Silver → Gold pipeline with data-quality gates, explore determinist
 ask questions in plain English (answered with visible, validated SQL), and query your documents with
 cited answers. First domain: e-commerce analytics.
 
-> **Status:** M2 — data pipeline, quality gates, metric registry, metrics API and React dashboard work
-> and are tested. AI features (plain-English questions, document assistant) are next. MVP, **not**
-> production-ready, **no authentication**: run on localhost only. See [docs/STATUS.md](docs/STATUS.md).
+> **Status:** The portfolio MVP includes the retail pipeline, dashboard, offline Ask and Documents,
+> forecasting, customer analysis, and KPI CSV export. The default demo runs on localhost.
+> The optional pilot sign-in has been tested with a simulated provider. See [project status](docs/STATUS.md).
 
 ![Dashboard overview on the UCI Online Retail II sample](docs/images/dashboard-overview.png)
 
@@ -17,17 +17,24 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) (installs Python 3.12 itself), N
 ```powershell
 git clone https://github.com/AnuragDube/InsigthFlow.git
 cd InsigthFlow
-uv sync                                         # backend dependencies (pinned)
-uv run pytest                                   # backend tests
-uv run python scripts/fetch_sample_data.py      # UCI sample: ~45 MB download, ~1 min
-cd frontend; npm ci; npm test; npm run build; cd ..
+uv sync --frozen
+Push-Location frontend
+npm ci
+npm run build
+Pop-Location
+```
+
+Use the [bundled fixture walkthrough](docs/STATUS.md#offline-rehearsal-setup) for a deterministic
+demo. To use the larger public UCI sample instead, run these commands from the repository root.
+
+```powershell
+uv run --frozen python scripts/fetch_sample_data.py
 $env:INSIGHTFLOW_FRONTEND_DIST = "frontend/dist"
-uv run uvicorn insightflow.api.app:create_app --factory --host 127.0.0.1 --port 8000
+uv run --frozen uvicorn insightflow.api.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 Open http://127.0.0.1:8000 and choose **Load sample data**. The first run takes a few seconds.
-Use **Data → New dataset** to keep later uploads separate from the sample dashboard. For an
-offline rehearsal with deterministic results, see [the fixture walkthrough](docs/STATUS.md#offline-rehearsal-setup).
+Use **Data → New dataset** to keep later uploads separate from the sample dashboard.
 Use **Ask** for supported questions such as “How much did we sell?” or a dashboard metric name.
 Each answer includes its applied dates, published run, and parameterized SQL. This works offline.
 Use **Documents** to upload small UTF-8 text or Markdown files and search for excerpts with
